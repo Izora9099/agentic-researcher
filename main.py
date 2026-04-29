@@ -1,5 +1,8 @@
 import asyncio
 import json
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
 
 from dotenv import load_dotenv
 load_dotenv()
@@ -77,10 +80,18 @@ async def run_pipeline():
     # --------------------------------------------------------
     # 1️⃣ PROJECT CONTEXT (User Input)
     # --------------------------------------------------------
-    project_prompt = (
-        "A social media scheduling tool with AI-powered content creation, "
-        "multi-platform posting, and analytics for small businesses."
-    )
+    print("Describe your project idea (press Enter twice when done):")
+    lines = []
+    while True:
+        line = input()
+        if line == "" and lines:
+            break
+        lines.append(line)
+    project_prompt = " ".join(lines).strip()
+
+    if not project_prompt:
+        print("No input provided. Exiting.")
+        return
 
     # --------------------------------------------------------
     # 2️⃣ INTENT AGENT (REAL LLM)
@@ -93,7 +104,7 @@ async def run_pipeline():
     # 3️⃣ RESEARCH (TEMP: MOCK TOOL FUNCTION)
     # --------------------------------------------------------
     print("\n=== RESEARCH OUTPUT ===")
-    search_query = intent_output["search_queries"][0]
+    search_query = (intent_output.get("search_queries") or ["software tools research"])[0]
     search_results = web_search_tool(search_query)
 
     research_output = {
@@ -128,8 +139,9 @@ async def run_pipeline():
     # --------------------------------------------------------
     # 5️⃣ SRS STRUCTURE (INPUT TO MARKDOWN)
     # --------------------------------------------------------
+    project_title = intent_output.get("assumed_project_type", "Project")
     srs_output = {
-        "title": "Post.it – Software Requirements Specification",
+        "title": project_title,
         "introduction": (
             "This document defines the requirements for Post.it, "
             "a social media scheduling platform with AI-assisted content creation."

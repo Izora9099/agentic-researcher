@@ -1,5 +1,6 @@
 # agents/intent_agent.py
 import os
+import json
 import asyncio
 
 from openai import OpenAI
@@ -20,8 +21,18 @@ class IntentAgent:
             "allenai/olmo-3.1-32b-think:free"
         )
 
+    SYSTEM_PROMPT = """You are an intent extraction agent for a software research pipeline.
+
+Given a project description, respond with ONLY valid JSON — no explanation, no markdown, no code fences.
+The JSON must have exactly these keys:
+{
+  "assumed_project_type": "<string: category of the software>",
+  "key_concepts": ["<string>", ...],
+  "search_queries": ["<string>", "<string>", "<string>"],
+  "assumptions": ["<string>", ...]
+}"""
+
     async def run(self, prompt: str):
-        import asyncio
         loop = asyncio.get_running_loop()
 
         # Run sync OpenRouter call in executor
@@ -29,7 +40,12 @@ class IntentAgent:
             None,
             lambda: self.client.chat.completions.create(
                 model=self.model,
-                messages=[{"role": "user", "content": prompt}]
+                messages=[
+                    {"role": "system", "content": self.SYSTEM_PROMPT},
+                    {"role": "user", "content": prompt}
+                ],
+                max_tokens=1000,
+                response_format={"type": "json_object"}
             )
         )
 

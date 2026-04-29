@@ -1,4 +1,5 @@
 import os
+import re
 from datetime import datetime
 
 def generate_srs_markdown(srs_data, output_dir="outputs"):
@@ -18,9 +19,11 @@ def generate_srs_markdown(srs_data, output_dir="outputs"):
     if not os.path.exists(output_dir):
         os.makedirs(output_dir)
 
-    # Timestamp for uniqueness
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    filename = f"{srs_data.get('title', 'SRS').replace(' ', '_')}_{timestamp}.md"
+    raw_title = srs_data.get("title", "SRS")
+    slug = re.sub(r"[^\w\s-]", "", raw_title)
+    slug = re.sub(r"[\s-]+", "_", slug).strip("_")
+    filename = f"{slug}_SRS_{timestamp}.md"
     filepath = os.path.join(output_dir, filename)
 
     md_content = f"# {srs_data.get('title', 'SRS Document')}\n\n"
@@ -31,7 +34,8 @@ def generate_srs_markdown(srs_data, output_dir="outputs"):
     fr_list = srs_data.get("functional_requirements", [])
     if fr_list:
         for idx, fr in enumerate(fr_list, start=1):
-            md_content += f"{idx}. {fr.get('description', '')}\n"
+            desc = fr.get('description', '') if isinstance(fr, dict) else str(fr)
+            md_content += f"{idx}. {desc}\n"
     else:
         # fallback to string section if array not present
         md_content += srs_data.get("functional_requirements_section", "") + "\n"
@@ -41,7 +45,8 @@ def generate_srs_markdown(srs_data, output_dir="outputs"):
     nfr_list = srs_data.get("non_functional_requirements", [])
     if nfr_list:
         for idx, nfr in enumerate(nfr_list, start=1):
-            md_content += f"{idx}. {nfr.get('description', '')}\n"
+            desc = nfr.get('description', '') if isinstance(nfr, dict) else str(nfr)
+            md_content += f"{idx}. {desc}\n"
     else:
         md_content += srs_data.get("non_functional_requirements_section", "") + "\n"
 

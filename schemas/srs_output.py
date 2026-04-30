@@ -5,8 +5,8 @@ from typing import List
 class SRSOutput(BaseModel):
     title: str
     introduction: str
-    functional_requirements_section: str
-    non_functional_requirements_section: str
-    assumptions_section: str
-    constraints_section: str
-    references_section: str
+    functional_requirements: List[str]
+    non_functional_requirements: List[str]
+    assumptions: List[str]
+    constraints: List[str]
+    references: List[str]

@@ -1,14 +1,21 @@
-# tools/web_search_tool.py
-
+import os
 from typing import List, Dict
+from tavily import TavilyClient
+from dotenv import load_dotenv
+
+load_dotenv()
+
+_client = TavilyClient(api_key=os.environ["TAVILY_API_KEY"])
+
 
 class WebSearchTool:
-    """Mock web search tool for testing."""
-
     def search(self, query: str, num_results: int = 5) -> List[Dict]:
-        print(f"[WebSearchTool] Mock search for: {query}")
-        results = [
-            {"title": f"{query} - Example Result 1", "url": "https://example.com/1", "snippet": "Snippet 1"},
-            {"title": f"{query} - Example Result 2", "url": "https://example.com/2", "snippet": "Snippet 2"},
+        response = _client.search(query, max_results=num_results)
+        return [
+            {
+                "title": r.get("title", ""),
+                "url": r.get("url", ""),
+                "snippet": r.get("content", ""),
+            }
+            for r in response.get("results", [])
         ]
-        return results[:num_results]

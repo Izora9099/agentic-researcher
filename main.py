@@ -9,65 +9,54 @@ load_dotenv()
 
 from schemas.project_context import ProjectContext
 from agents.intent_agent import intent_agent
-from agents.research_agent import web_search_tool
+from agents.research_agent import research_agent
+from agents.requirements_agent import requirements_agent
+from agents.srs_agent import srs_agent
 from utils.markdown_generator import generate_srs_markdown
 
 
 # ============================================================
-# MOCK DATA (PRESERVED — COMMENTED OUT)
+# INPUT HELPERS
 # ============================================================
 
-# USE_MOCK = True
+def collect_optional_list(prompt: str) -> list:
+    """Prompt for a comma-separated list; return empty list if skipped."""
+    raw = input(prompt).strip()
+    if not raw:
+        return []
+    return [item.strip() for item in raw.split(",") if item.strip()]
 
-# MOCK_INTENT_OUTPUT = {
-#     "assumed_project_type": "Social media scheduling SaaS",
-#     "key_concepts": [
-#         "content scheduling",
-#         "multi-platform posting",
-#         "AI content generation"
-#     ],
-#     "search_queries": [
-#         "social media scheduler SaaS",
-#         "Hootsuite alternatives",
-#         "AI social media post generator user reviews"
-#     ],
-#     "assumptions": [
-#         "Target users include content creators and small businesses"
-#     ]
-# }
 
-# MOCK_RESEARCH_OUTPUT = {
-#     "competitors": [
-#         {
-#             "name": "Hootsuite",
-#             "strengths": ["Multi-platform support", "Analytics"],
-#             "weaknesses": ["Expensive", "Complex UI"]
-#         },
-#         {
-#             "name": "Buffer",
-#             "strengths": ["Simple interface", "Affordable"],
-#             "weaknesses": ["Limited automation", "Weak AI features"]
-#         }
-#     ],
-#     "common_features": [
-#         "Post scheduling",
-#         "Multi-account management",
-#         "Basic analytics"
-#     ],
-#     "user_pain_points": [
-#         "High subscription costs",
-#         "Lack of intelligent content suggestions",
-#         "Steep learning curve"
-#     ],
-#     "opportunities": [
-#         "AI-powered post creation",
-#         "Affordable pricing for small teams",
-#         "Cleaner UX"
-#     ]
-# }
+def collect_project_context() -> ProjectContext:
+    print("=== PROJECT DETAILS ===")
+    print("(Optional fields can be left blank — press Enter to skip)\n")
 
-# MOCK_REQUIREMENTS_OUTPUT = {...}
-# MOCK_SRS_OUTPUT = {...}
+    name = input("Project name: ").strip()
+    while not name:
+        name = input("Project name (required): ").strip()
+
+    print("\nDescribe your project idea (press Enter twice when done):")
+    lines = []
+    while True:
+        line = input()
+        if line == "" and lines:
+            break
+        lines.append(line)
+    description = " ".join(lines).strip()
+
+    target_users = collect_optional_list("\nTarget users (comma-separated, e.g. 'freelancers, SMBs'): ")
+    platforms = collect_optional_list("Platforms (e.g. 'web, mobile, desktop'): ")
+    constraints = collect_optional_list("Known constraints (e.g. 'GDPR compliance, $5k budget'): ")
+    goals = collect_optional_list("Key goals (e.g. 'reduce churn, launch MVP in 3 months'): ")
+
+    return ProjectContext(
+        name=name,
+        description=description,
+        target_users=target_users,
+        platforms=platforms,
+        constraints=constraints,
+        goals=goals,
+    )
 
 
 # ============================================================
@@ -75,88 +64,56 @@ from utils.markdown_generator import generate_srs_markdown
 # ============================================================
 
 async def run_pipeline():
-    print("🚀 Running Agentic Researcher Pipeline\n")
+    print("🚀 Agentic Researcher — SRS Generator\n")
 
     # --------------------------------------------------------
     # 1️⃣ PROJECT CONTEXT (User Input)
     # --------------------------------------------------------
-    print("Describe your project idea (press Enter twice when done):")
-    lines = []
-    while True:
-        line = input()
-        if line == "" and lines:
-            break
-        lines.append(line)
-    project_prompt = " ".join(lines).strip()
+    context = collect_project_context()
 
-    if not project_prompt:
-        print("No input provided. Exiting.")
+    if not context.description:
+        print("No project description provided. Exiting.")
         return
 
+    project_prompt = context.to_prompt()
+    print(f"\n--- Project context built ---\n{project_prompt}\n")
+
     # --------------------------------------------------------
-    # 2️⃣ INTENT AGENT (REAL LLM)
+    # 2️⃣ INTENT AGENT
     # --------------------------------------------------------
     print("=== INTENT OUTPUT ===")
     intent_output = await intent_agent.run(project_prompt)
     print(json.dumps(intent_output, indent=2))
 
     # --------------------------------------------------------
-    # 3️⃣ RESEARCH (TEMP: MOCK TOOL FUNCTION)
+    # 3️⃣ RESEARCH AGENT (all search queries)
     # --------------------------------------------------------
     print("\n=== RESEARCH OUTPUT ===")
-    search_query = (intent_output.get("search_queries") or ["software tools research"])[0]
-    search_results = web_search_tool(search_query)
-
-    research_output = {
-        "search_results": search_results
-    }
-
+    search_queries = intent_output.get("search_queries") or [f"{context.name} software"]
+    print(f"Running {len(search_queries)} search queries: {search_queries}")
+    research_output = await research_agent.run(search_queries)
     print(json.dumps(research_output, indent=2))
 
     # --------------------------------------------------------
-    # 4️⃣ REQUIREMENTS (TEMP STATIC PLACEHOLDER)
+    # 4️⃣ REQUIREMENTS AGENT
     # --------------------------------------------------------
     print("\n=== REQUIREMENTS OUTPUT ===")
-    requirements_output = {
-        "functional_requirements": [
-            "Schedule posts across multiple social media platforms",
-            "Generate AI-assisted post content"
-        ],
-        "non_functional_requirements": [
-            "System response time under 2 seconds",
-            "Support at least 10,000 concurrent users"
-        ],
-        "assumptions": [
-            "Users connect at least one social media account"
-        ],
-        "constraints": [
-            "Operate within limited cloud budget"
-        ]
-    }
-
+    requirements_output = await requirements_agent.run(
+        project_prompt=project_prompt,
+        intent_output=intent_output,
+        research_output=research_output
+    )
     print(json.dumps(requirements_output, indent=2))
 
     # --------------------------------------------------------
-    # 5️⃣ SRS STRUCTURE (INPUT TO MARKDOWN)
+    # 5️⃣ SRS AGENT
     # --------------------------------------------------------
-    project_title = intent_output.get("assumed_project_type", "Project")
-    srs_output = {
-        "title": project_title,
-        "introduction": (
-            "This document defines the requirements for Post.it, "
-            "a social media scheduling platform with AI-assisted content creation."
-        ),
-        "functional_requirements": requirements_output["functional_requirements"],
-        "non_functional_requirements": requirements_output["non_functional_requirements"],
-        "assumptions": requirements_output["assumptions"],
-        "constraints": requirements_output["constraints"],
-        "references": [
-            "https://hootsuite.com",
-            "https://buffer.com"
-        ]
-    }
-
     print("\n=== SRS OUTPUT ===")
+    srs_output = await srs_agent.run(
+        project_title=context.name,
+        requirements_output=requirements_output,
+        research_output=research_output
+    )
     print(json.dumps(srs_output, indent=2))
 
     # --------------------------------------------------------

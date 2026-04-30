@@ -13,3 +13,4 @@ class ResearchOutput(BaseModel):
     common_features: List[str]
     user_pain_points: List[str]
     opportunities: List[str]
+    source_urls: List[str]
